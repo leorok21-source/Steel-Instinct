@@ -1,0 +1,1 @@
+Temporary humanoid and motion clips: Quaternius Universal Base Characters, Universal Animation Library 1 and 2, CC0. https://quaternius.com/ ; premerged GLB from https://github.com/NafisRayan/Animate-Rigged-Humanoid-No-Blender/blob/main/test/human_male.glb. Downloaded by CI; not final fighter art.
