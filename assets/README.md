@@ -1,0 +1,2 @@
+# Art integration
+No placeholder stick figures or procedural humanoids. Import licensed rigged GLB characters under assets/fighters/<id>/, with AnimationPlayer clips idle, walk, block, punch_light, punch_heavy, kick_light, kick_heavy, combo_123, hit_reaction, block_hit, knockout, draw_weapon, sheath_weapon and weapon variants. Each fighter needs its own animation set and weapon attachments. Verify license before committing. The current scene is an integration foundation, not a playable fight.

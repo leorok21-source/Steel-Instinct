@@ -1,0 +1,82 @@
+extends Control
+signal movement(value: Vector2)
+signal attack(button: int)
+signal weapon_toggle
+
+var stick_mode := true
+var button_opacity := 0.15
+var button_scale := 1.30
+var movement_finger := -1
+var fingers: Dictionary = {}
+var direction := Vector2.ZERO
+var config := ConfigFile.new()
+
+func _ready() -> void:
+ mouse_filter = Control.MOUSE_FILTER_IGNORE
+ if config.load("user://controls.cfg") == OK:
+  stick_mode = config.get_value("touch","stick",true)
+  button_opacity = config.get_value("touch","opacity",0.15)
+  button_scale = config.get_value("touch","scale",1.30)
+
+func configure(stick: bool, alpha: float, scale_factor: float) -> void:
+ stick_mode = stick
+ button_opacity = clampf(alpha,0.15,0.85)
+ button_scale = clampf(scale_factor,0.8,1.3)
+ config.set_value("touch","stick",stick_mode)
+ config.set_value("touch","opacity",button_opacity)
+ config.set_value("touch","scale",button_scale)
+ config.save("user://controls.cfg")
+ queue_redraw()
+
+func center() -> Vector2:
+ return Vector2(140, size.y - 145)
+
+func attack_center(i: int) -> Vector2:
+ var offsets := [Vector2(-70,0),Vector2(0,-70),Vector2(0,70),Vector2(70,0)]
+ return Vector2(size.x-150,size.y-145) + offsets[i-1]*button_scale
+
+func update_direction(p: Vector2) -> void:
+ direction = ((p-center())/(85.0*button_scale)).limit_length()
+ if not stick_mode:
+  direction = Vector2(signf(direction.x) if absf(direction.x)>0.25 else 0.0,signf(direction.y) if absf(direction.y)>0.25 else 0.0)
+ movement.emit(direction)
+ queue_redraw()
+
+func _input(event: InputEvent) -> void:
+ if not visible:
+  return
+ if event is InputEventScreenTouch:
+  if event.pressed:
+   if event.position.distance_to(center()) < 115*button_scale and movement_finger == -1:
+    movement_finger = event.index
+    update_direction(event.position)
+   else:
+    for i in range(1,5):
+     if event.position.distance_to(attack_center(i)) < 32*button_scale:
+      fingers[event.index] = i
+      if 1 in fingers.values() and 4 in fingers.values():
+       weapon_toggle.emit()
+      else:
+       attack.emit(i)
+      break
+  else:
+   fingers.erase(event.index)
+   if movement_finger == event.index:
+    movement_finger = -1
+    direction = Vector2.ZERO
+    movement.emit(direction)
+    queue_redraw()
+ elif event is InputEventScreenDrag and event.index == movement_finger:
+  update_direction(event.position)
+
+func _draw() -> void:
+ var tint := Color(0.8,0.88,1.0,button_opacity)
+ if stick_mode:
+  draw_circle(center(),85*button_scale,tint)
+  draw_circle(center()+direction*45*button_scale,32*button_scale,tint)
+ else:
+  for offset in [Vector2(-1,0),Vector2(1,0),Vector2(0,-1),Vector2(0,1)]:
+   draw_rect(Rect2(center()+offset*45*button_scale-Vector2.ONE*24*button_scale,Vector2.ONE*48*button_scale),tint)
+ for i in range(1,5):
+  draw_circle(attack_center(i),32*button_scale,tint)
+  draw_string(ThemeDB.fallback_font,attack_center(i)+Vector2(-7,8),str(i),HORIZONTAL_ALIGNMENT_LEFT,-1,24,Color(1,1,1,maxf(button_opacity,0.45)))
