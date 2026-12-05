@@ -19,6 +19,7 @@ func _ready() -> void:
   button_scale = config.get_value("touch","scale",1.30)
 
 func configure(stick: bool, alpha: float, scale_factor: float) -> void:
+ release_all()
  stick_mode = stick
  button_opacity = clampf(alpha,0.15,0.85)
  button_scale = clampf(scale_factor,0.8,1.3)
@@ -36,14 +37,16 @@ func attack_center(i: int) -> Vector2:
  return Vector2(size.x-150,size.y-145) + offsets[i-1]*button_scale
 
 func update_direction(p: Vector2) -> void:
- direction = ((p-center())/(85.0*button_scale)).limit_length()
+ var raw := ((p-center())/(85.0*button_scale)).limit_length()
+ direction = Vector2.ZERO if raw.length() < 0.22 else raw.normalized() * ((raw.length()-0.22)/0.78)
  if not stick_mode:
   direction = Vector2(signf(direction.x) if absf(direction.x)>0.25 else 0.0,signf(direction.y) if absf(direction.y)>0.25 else 0.0)
  movement.emit(direction)
  queue_redraw()
 
 func _input(event: InputEvent) -> void:
- if not visible:
+ if not is_visible_in_tree():
+  release_all()
   return
  if event is InputEventScreenTouch:
   if event.pressed:
@@ -68,6 +71,17 @@ func _input(event: InputEvent) -> void:
     queue_redraw()
  elif event is InputEventScreenDrag and event.index == movement_finger:
   update_direction(event.position)
+
+func release_all() -> void:
+ movement_finger = -1
+ fingers.clear()
+ direction = Vector2.ZERO
+ movement.emit(direction)
+ queue_redraw()
+
+func _notification(what: int) -> void:
+ if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED:
+  release_all()
 
 func _draw() -> void:
  var tint := Color(0.8,0.88,1.0,button_opacity)

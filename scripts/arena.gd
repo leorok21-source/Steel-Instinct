@@ -14,6 +14,9 @@ var ended := false
 var weapon := false
 var chain: Array[int] = []
 var chain_time := 0.0
+var buffered_attack := 0
+var buffer_time := 0.0
+var jump_held := false
 var rng := RandomNumberGenerator.new()
 var camera: Camera3D
 var arena_root: Node3D
@@ -28,9 +31,9 @@ func _ready() -> void:
  touch.weapon_toggle.connect(toggle_weapon)
  camera = $Camera3D
  camera.projection = Camera3D.PROJECTION_ORTHOGONAL
- camera.size = 5.8
- camera.position = Vector3(0,2.8,10)
- camera.look_at(Vector3(0,1.25,0))
+ camera.size = 3.15
+ camera.position = Vector3(0,1.95,10)
+ camera.look_at(Vector3(0,1.16,0))
  build_stage()
  build_hud()
  if not ResourceLoader.exists(BODY_PATH):
@@ -43,6 +46,7 @@ func _ready() -> void:
   add_child(pivot)
   var body = scene.instantiate()
   pivot.add_child(body)
+  body.scale = Vector3.ONE * (1.12 if i == 0 else 1.18)
   var anim = find_anim(body)
   if anim:
    print("FIGHTER CLIPS: ",anim.get_animation_list())
@@ -62,11 +66,11 @@ func find_anim(n: Node):
 
 func tint_meshes(n: Node, tint: Color) -> void:
  if n is MeshInstance3D:
-  for j in range(n.get_surface_override_material_count()):
+  for j in range(n.mesh.get_surface_count() if n.mesh else 0):
    var mat = n.get_active_material(j)
    if mat is StandardMaterial3D:
     var copy = mat.duplicate()
-    copy.albedo_color = copy.albedo_color.lerp(tint,0.32)
+    copy.albedo_color = copy.albedo_color.lerp(tint,0.14)
     n.set_surface_override_material(j,copy)
  for c in n.get_children():
   tint_meshes(c,tint)
@@ -76,17 +80,34 @@ func clip(i: int, candidates: Array, loop: bool = false) -> void:
  var a = f.anim
  if not a:
   return
+ var selected := ""
  for wanted in candidates:
   for name in a.get_animation_list():
-   var key: String = str(name).to_lower()
-   if key.contains(str(wanted).to_lower()):
-    if f.last == name and a.is_playing():
-     return
-    f.last = name
-    var anim = a.get_animation(name)
-    anim.loop_mode = Animation.LOOP_LINEAR if loop else Animation.LOOP_NONE
-    a.play(name,0.09)
-    return
+   var key: String = str(name).to_lower().get_file().replace(" ","_")
+   if key == str(wanted).to_lower():
+    selected = str(name)
+    break
+  if not selected.is_empty():
+   break
+ if selected.is_empty():
+  for wanted in candidates:
+   for name in a.get_animation_list():
+    var key: String = str(name).to_lower().get_file()
+    if key.contains("crouch") or key.contains("sitting") or key.contains("kneel"):
+     continue
+    if key.begins_with(str(wanted).to_lower()+"_"):
+     selected = str(name)
+     break
+   if not selected.is_empty():
+    break
+ if selected.is_empty():
+  return
+ if f.last == selected and a.is_playing():
+  return
+ f.last = selected
+ var animation: Animation = a.get_animation(selected)
+ animation.loop_mode = Animation.LOOP_LINEAR if loop else Animation.LOOP_NONE
+ a.play(selected,0.07)
 
 func block_mesh(pos: Vector3, dimensions: Vector3, color: Color) -> void:
  var m := MeshInstance3D.new()
@@ -117,6 +138,27 @@ func build_stage() -> void:
   block_mesh(Vector3(j*2.2,3.8,-3.05),Vector3(1.4,0.12,0.18),Color("#b7864d"))
  for j in range(-9,10):
   block_mesh(Vector3(j*1.2,0.006,0),Vector3(0.02,0.012,6.8),Color("#363e43"))
+ # Layered industrial architecture, steel beams, windows, cargo and practical lamps.
+ for j in range(-4,5):
+  var x := j*2.65
+  block_mesh(Vector3(x,2.9,-3.43),Vector3(1.9,1.65,0.06),Color("#182e40"))
+  for k in [-0.58,0.0,0.58]:
+   block_mesh(Vector3(x+k,2.9,-3.36),Vector3(0.055,1.65,0.07),Color("#687581"))
+  block_mesh(Vector3(x,2.9,-3.35),Vector3(1.9,0.06,0.07),Color("#687581"))
+  block_mesh(Vector3(x,4.45,-2.8),Vector3(0.13,0.2,2.8),Color("#1d252c"))
+  if j%2==0:
+   block_mesh(Vector3(x,0.45,-2.65),Vector3(1.1,0.9,0.85),Color("#544b40"))
+   for k in [-0.45,0.45]:
+    block_mesh(Vector3(x+k,0.45,-2.20),Vector3(0.10,0.9,0.07),Color("#89735a"))
+   block_mesh(Vector3(x,0.45,-2.19),Vector3(1.1,0.10,0.08),Color("#89735a"))
+   var practical := OmniLight3D.new()
+   practical.position=Vector3(x,3.2,-2.4)
+   practical.light_color=Color("#e9ad69")
+   practical.light_energy=0.65
+   practical.omni_range=4.5
+   add_child(practical)
+ for z in [-2.4,2.4]:
+  block_mesh(Vector3(0,0.015,z),Vector3(22,0.012,0.08),Color("#a98a43"))
  var light := OmniLight3D.new()
  light.position = Vector3(0,4,2)
  light.light_color = Color("#ffd2aa")
@@ -158,7 +200,11 @@ func build_hud() -> void:
  settings.custom_minimum_size.x = 360
  $UI.add_child(settings)
  settings.hide()
- btn.pressed.connect(func(): settings.visible = not settings.visible)
+ btn.pressed.connect(func():
+  settings.visible = not settings.visible
+  touch.release_all()
+  touch.visible = OS.has_feature("mobile") and not settings.visible
+ )
  var mode := OptionButton.new()
  mode.add_item("Стик")
  mode.add_item("Крестовина")
@@ -195,8 +241,13 @@ func reset_round() -> void:
  if fighters.size()!=2:
   return
  ended = false
+ motion = Vector2.ZERO
+ touch.release_all()
  weapon = false
  chain.clear()
+ buffered_attack = 0
+ buffer_time = 0.0
+ jump_held = false
  time_left = 90.0
  ai_wait = 0.3
  message.text = "БОЙ!"
@@ -212,7 +263,7 @@ func reset_round() -> void:
   f.block=false
   f.last=""
   hp_bars[i].value=1000
-  clip(i,["idle_combat","idle_fight","idle_loop","idle"],true)
+  clip(i,["Punch_Idle_Loop","Combat_Idle_Loop","Idle_Loop","Idle"],true)
 
 func toggle_weapon() -> void:
  if not ended:
@@ -224,6 +275,9 @@ func strike(i: int, button: int) -> void:
   return
  var f: Dictionary = fighters[i]
  if f.busy>0.0 or f.stun>0.0:
+  if i == 0:
+   buffered_attack = button
+   buffer_time = 0.24
   return
  var damage := [0,55,85,70,105]
  var duration := [0.0,0.36,0.54,0.48,0.65]
@@ -246,10 +300,10 @@ func strike(i: int, button: int) -> void:
    f.damage+=20
    f.reach+=0.4
  match button:
-  1: clip(i,["punch_jab","jab","punch"])
-  2: clip(i,["punch_cross","cross","hook","punch"])
-  3: clip(i,["kick","punch_hook","punch"])
-  4: clip(i,["kick","punch_cross","punch"])
+  1: clip(i,["Punch_Jab"])
+  2: clip(i,["Punch_Cross","Punch_Hook"])
+  3: clip(i,["Kick_Front","Kick","PunchKick_Enter","Punch_Jab"])
+  4: clip(i,["Kick_Roundhouse","Kick_Side","Kick","Punch_Cross"])
 
 func damage_target(i: int) -> void:
  var f: Dictionary=fighters[i]
@@ -264,7 +318,7 @@ func damage_target(i: int) -> void:
  o.stun=0.12 if o.block else 0.32
  o.x=clampf(o.x+f.facing*0.20,-6.5,6.5)
  o.last=""
- clip(1-i,["block","hit_chest","hit"] if o.block else ["hit_head","hit_chest","hit"])
+ clip(1-i,["Block","Hit_Chest"] if o.block else ["Hit_Head","Hit_Chest"])
  if o.hp<=0:
   finish(i)
 
@@ -272,8 +326,8 @@ func finish(winner: int) -> void:
  ended=true
  message.text="ПОБЕДА!" if winner==0 else "ПОРАЖЕНИЕ"
  fighters[1-winner].last=""
- clip(1-winner,["death","die","fall"])
- clip(winner,["idle_loop","idle"],true)
+ clip(1-winner,["Death01","Death","Fall"])
+ clip(winner,["Idle_Loop","Idle"],true)
 
 func _unhandled_key_input(event: InputEvent) -> void:
  if event is InputEventKey and event.pressed and not event.echo:
@@ -290,6 +344,13 @@ func _physics_process(dt: float) -> void:
  time_left=maxf(0,time_left-dt)
  clock_label.text=str(ceili(time_left))
  chain_time=maxf(0,chain_time-dt)
+ buffer_time=maxf(0,buffer_time-dt)
+ if buffer_time<=0:
+  buffered_attack=0
+ elif buffered_attack>0 and fighters[0].busy<=0 and fighters[0].stun<=0:
+  var next_button: int=buffered_attack
+  buffered_attack=0
+  strike(0,next_button)
  if time_left<=0:
   finish(0 if fighters[0].hp>=fighters[1].hp else 1)
   return
@@ -298,6 +359,8 @@ func _physics_process(dt: float) -> void:
  if not OS.has_feature("mobile"):
   axis=Input.get_axis("ui_left","ui_right")
   jump=Input.is_action_pressed("ui_up")
+ var jump_pressed: bool = jump and not jump_held
+ jump_held = jump
  var dist: float=absf(fighters[0].x-fighters[1].x)
  var enemy_dir: float=signf(fighters[0].x-fighters[1].x)
  ai_wait-=dt
@@ -322,10 +385,10 @@ func _physics_process(dt: float) -> void:
    if absf(a)>0.12:
     if absf(o.x-f.x)>0.72 or a*f.facing<0:
      f.x=clampf(f.x+a*3.0*dt,-6.5,6.5)
-    clip(i,["walk_back","walk","idle"] if f.block else ["walk_fwd","walk","idle"],true)
+    clip(i,["Walk_Bwd_Loop","Walk_Loop"] if f.block else ["Walk_Fwd_Loop","Walk_Loop"],true)
    else:
-    clip(i,["idle_combat","idle_fight","idle_loop","idle"],true)
-   if i==0 and jump and f.y<=0.001:
+    clip(i,["Punch_Idle_Loop","Combat_Idle_Loop","Idle_Loop","Idle"],true)
+   if i==0 and jump_pressed and f.y<=0.001:
     f.vy=5.5
   f.vy-=18.0*dt
   f.y=maxf(0,f.y+f.vy*dt)
@@ -334,4 +397,4 @@ func _physics_process(dt: float) -> void:
   f.root.position=Vector3(f.x,f.y,0)
   f.body.rotation.y=f.facing*PI/2.0
  camera.position.x=lerpf(camera.position.x,(fighters[0].x+fighters[1].x)*0.5,dt*5.0)
- camera.size=lerpf(camera.size,maxf(5.8,dist*0.72+2.0),dt*3.0)
+ camera.size=lerpf(camera.size,maxf(3.15,dist*0.59+1.0),dt*3.0)

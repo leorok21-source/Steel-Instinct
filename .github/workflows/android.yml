@@ -50,6 +50,8 @@ jobs:
         run: |
           mkdir -p build
           godot --headless --editor --import --path . --quit
+          godot --headless --path . --quit-after 120 2>&1 | tee /tmp/runtime.log
+          if grep -E "SCRIPT ERROR|Parse Error|Invalid access|Invalid call" /tmp/runtime.log; then exit 1; fi
           godot --headless --verbose --path . --export-debug Android build/Steel-Instinct.apk
           test -s build/Steel-Instinct.apk
           "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify build/Steel-Instinct.apk
@@ -61,6 +63,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view android-test >/dev/null 2>&1 || gh release create android-test --target "$GITHUB_SHA" --title "Android control test" --notes "Development fight prototype; temporary CC0 fighter models." --prerelease
-          gh release edit android-test --title "Steel Instinct 0.0.2 - fight prototype" --notes "Development fight prototype; temporary CC0 fighter models."
+          gh release view android-test >/dev/null 2>&1 || gh release create android-test --target "$GITHUB_SHA" --title "Android control test" --notes "Control and camera update; temporary CC0 fighters remain." --prerelease
+          gh release edit android-test --title "Steel Instinct 0.0.3 - control and camera update" --notes "Control and camera update; temporary CC0 fighters remain."
           gh release upload android-test build/Steel-Instinct.apk --clobber
