@@ -1,6 +1,6 @@
 extends Node3D
 
-const BODY_PATH = "res://assets/fighters/humanoid.glb"
+const BODY_PATHS = ["res://assets/fighters/john.glb","res://assets/fighters/chris.glb"]
 var touch
 var fighters: Array[Dictionary] = []
 var motion := Vector2.ZERO
@@ -36,12 +36,12 @@ func _ready() -> void:
  camera.look_at(Vector3(0,1.16,0))
  build_stage()
  build_hud()
- if not ResourceLoader.exists(BODY_PATH):
+ if not ResourceLoader.exists(BODY_PATHS[0]) or not ResourceLoader.exists(BODY_PATHS[1]):
   message.text = "Ошибка: модели не загружены"
   ended = true
   return
- var scene = load(BODY_PATH)
  for i in range(2):
+  var scene = load(BODY_PATHS[i])
   var pivot := Node3D.new()
   add_child(pivot)
   var body = scene.instantiate()
@@ -51,7 +51,7 @@ func _ready() -> void:
   if anim:
    print("FIGHTER CLIPS: ",anim.get_animation_list())
   var tint := Color(0.35,0.68,0.95) if i == 0 else Color(0.95,0.33,0.24)
-  tint_meshes(body,tint)
+  # Each model has its own clothing and textures.
   fighters.append({"root":pivot,"body":body,"anim":anim,"hp":1000,"x":-2.2 if i==0 else 2.2,"y":0.0,"vy":0.0,"busy":0.0,"hit_at":0.0,"pending":false,"damage":0,"reach":0.0,"block":false,"last":"","stun":0.0,"facing":1.0 if i==0 else -1.0})
  reset_round()
 
@@ -83,8 +83,8 @@ func clip(i: int, candidates: Array, loop: bool = false) -> void:
  var selected := ""
  for wanted in candidates:
   for name in a.get_animation_list():
-   var key: String = str(name).to_lower().get_file().replace(" ","_")
-   if key == str(wanted).to_lower():
+   var key: String = str(name).to_lower().get_file().replace("_"," ")
+   if key == str(wanted).to_lower().replace("_"," "):
     selected = str(name)
     break
   if not selected.is_empty():
@@ -107,7 +107,10 @@ func clip(i: int, candidates: Array, loop: bool = false) -> void:
  f.last = selected
  var animation: Animation = a.get_animation(selected)
  animation.loop_mode = Animation.LOOP_LINEAR if loop else Animation.LOOP_NONE
- a.play(selected,0.07)
+ a.play(selected,0.07,1.0 if loop else anim_speed(f,animation))
+
+func anim_speed(f: Dictionary, animation: Animation) -> float:
+ return clampf(animation.length / maxf(0.25,f.busy),0.9,2.6) if f.busy>0 else 1.0
 
 func block_mesh(pos: Vector3, dimensions: Vector3, color: Color) -> void:
  var m := MeshInstance3D.new()
@@ -249,7 +252,7 @@ func reset_round() -> void:
  buffer_time = 0.0
  jump_held = false
  time_left = 90.0
- ai_wait = 0.3
+ ai_wait = 1.5
  message.text = "БОЙ!"
  for i in range(2):
   var f: Dictionary = fighters[i]
@@ -263,7 +266,7 @@ func reset_round() -> void:
   f.block=false
   f.last=""
   hp_bars[i].value=1000
-  clip(i,["Punch_Idle_Loop","Combat_Idle_Loop","Idle_Loop","Idle"],true)
+  clip(i,["Fighting stance","Idle"],true)
 
 func toggle_weapon() -> void:
  if not ended:
@@ -280,11 +283,11 @@ func strike(i: int, button: int) -> void:
    buffer_time = 0.24
   return
  var damage := [0,55,85,70,105]
- var duration := [0.0,0.36,0.54,0.48,0.65]
+ var duration := [0.0,0.48,0.70,0.65,0.80]
  f.busy=duration[button]
  f.hit_at=f.busy*0.58
  f.pending=true
- f.damage=damage[button]
+ f.damage=damage[button] if i==0 else roundi(damage[button]*0.55)
  f.reach=1.55 if button<3 else 1.85
  f.last=""
  if i==0:
@@ -300,10 +303,10 @@ func strike(i: int, button: int) -> void:
    f.damage+=20
    f.reach+=0.4
  match button:
-  1: clip(i,["Punch_Jab"])
-  2: clip(i,["Punch_Cross","Punch_Hook"])
-  3: clip(i,["Kick_Front","Kick","PunchKick_Enter","Punch_Jab"])
-  4: clip(i,["Kick_Roundhouse","Kick_Side","Kick","Punch_Cross"])
+  1: clip(i,["Punch"])
+  2: clip(i,["Low punch","Punch"])
+  3: clip(i,["Front kick"])
+  4: clip(i,["Roundhouse kick"])
 
 func damage_target(i: int) -> void:
  var f: Dictionary=fighters[i]
@@ -318,7 +321,7 @@ func damage_target(i: int) -> void:
  o.stun=0.12 if o.block else 0.32
  o.x=clampf(o.x+f.facing*0.20,-6.5,6.5)
  o.last=""
- clip(1-i,["Block","Hit_Chest"] if o.block else ["Hit_Head","Hit_Chest"])
+ clip(1-i,["Block (unarmed)","Block"] if o.block else ["Hit reaction"])
  if o.hp<=0:
   finish(i)
 
@@ -326,8 +329,8 @@ func finish(winner: int) -> void:
  ended=true
  message.text="ПОБЕДА!" if winner==0 else "ПОРАЖЕНИЕ"
  fighters[1-winner].last=""
- clip(1-winner,["Death01","Death","Fall"])
- clip(winner,["Idle_Loop","Idle"],true)
+ clip(1-winner,["Death (fall backward)","Knockdown"])
+ clip(winner,["Fighting stance","Idle"],true)
 
 func _unhandled_key_input(event: InputEvent) -> void:
  if event is InputEventKey and event.pressed and not event.echo:
@@ -367,7 +370,7 @@ func _physics_process(dt: float) -> void:
  var ai_axis: float=enemy_dir if dist>1.35 else 0.0
  if dist<1.8 and ai_wait<=0:
   strike(1,rng.randi_range(1,4))
-  ai_wait=rng.randf_range(0.45,0.95)
+  ai_wait=rng.randf_range(1.15,1.85)
  for i in range(2):
   var f: Dictionary=fighters[i]
   var o: Dictionary=fighters[1-i]
@@ -385,9 +388,9 @@ func _physics_process(dt: float) -> void:
    if absf(a)>0.12:
     if absf(o.x-f.x)>0.72 or a*f.facing<0:
      f.x=clampf(f.x+a*3.0*dt,-6.5,6.5)
-    clip(i,["Walk_Bwd_Loop","Walk_Loop"] if f.block else ["Walk_Fwd_Loop","Walk_Loop"],true)
+    clip(i,["Walk backwards","Walk"] if f.block else ["Walk"],true)
    else:
-    clip(i,["Punch_Idle_Loop","Combat_Idle_Loop","Idle_Loop","Idle"],true)
+    clip(i,["Fighting stance","Idle"],true)
    if i==0 and jump_pressed and f.y<=0.001:
     f.vy=5.5
   f.vy-=18.0*dt
@@ -395,6 +398,6 @@ func _physics_process(dt: float) -> void:
   if f.y<=0:
    f.vy=0.0
   f.root.position=Vector3(f.x,f.y,0)
-  f.body.rotation.y=f.facing*PI/2.0
+  f.body.rotation.y=f.facing*1.35
  camera.position.x=lerpf(camera.position.x,(fighters[0].x+fighters[1].x)*0.5,dt*5.0)
  camera.size=lerpf(camera.size,maxf(3.15,dist*0.59+1.0),dt*3.0)

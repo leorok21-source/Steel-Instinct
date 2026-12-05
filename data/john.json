@@ -1,0 +1,53 @@
+{
+  "kind": "ara-character",
+  "version": 1,
+  "preset": "The MMA Fighter",
+  "params": {
+    "name": "john",
+    "seed": 124,
+    "gender": 1,
+    "age": 0.52,
+    "muscle": 0.78,
+    "weight": 0.43,
+    "height": 0.53,
+    "african": 0,
+    "asian": 1,
+    "caucasian": 0,
+    "hair": "short04",
+    "hairTint": "#201c19",
+    "facialHair": "none",
+    "tattoos": [],
+    "outfit": "none",
+    "top": "singlet",
+    "bottom": "fatigue_pants",
+    "shoes": "sneakers",
+    "accessories": [
+      "sport_gloves"
+    ],
+    "garmentStyles": {
+      "singlet": {
+        "pattern": "rib",
+        "color": "#7e151b",
+        "color2": "#e1bc6f"
+      },
+      "fatigue_pants": {
+        "pattern": "solid",
+        "color": "#1e222b",
+        "color2": "#382629"
+      },
+      "sport_gloves": {
+        "pattern": "nappa",
+        "color": "#18191d",
+        "color2": "#9e2227"
+      },
+      "sneakers": {
+        "pattern": "workwear",
+        "color": "#212429",
+        "color2": "#9a2028"
+      }
+    },
+    "faceShapes": false,
+    "speechShapes": false,
+    "faceBones": false
+  }
+}

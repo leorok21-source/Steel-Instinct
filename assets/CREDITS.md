@@ -1,1 +1,1 @@
-Temporary humanoid and motion clips: Quaternius Universal Base Characters, Universal Animation Library 1 and 2, CC0. https://quaternius.com/ ; premerged GLB from https://github.com/NafisRayan/Animate-Rigged-Humanoid-No-Blender/blob/main/test/human_male.glb. Downloaded by CI; not final fighter art.
+MakeHuman character data (CC0) via Ara3D (MIT), https://github.com/olatunde85/3d-gen. Animation data from the CMU Graphics Lab Motion Capture Database (mocap.cs.cmu.edu), funded by NSF EIA-0196217, and Ara3D authored clips. No Mortal Kombat assets.

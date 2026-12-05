@@ -41,11 +41,15 @@ jobs:
           export/android/debug_keystore_pass = "android"
           EOF
           cp "$HOME/.config/godot/editor_settings-4.tres" "$HOME/.config/godot/editor_settings-4.3.tres"
-      - name: Download CC0 rigged fighter and animations
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Generate clothed fighter models
         run: |
           mkdir -p assets/fighters
-          curl -fL --retry 3 https://raw.githubusercontent.com/NafisRayan/Animate-Rigged-Humanoid-No-Blender/main/test/human_male.glb -o assets/fighters/humanoid.glb
-          test "$(wc -c < assets/fighters/humanoid.glb)" -eq 35190592
+          npx -y ara3d@0.22.0 export --params data/john.json --params data/chris.json --detail medium --formats glb --animations fight_idle,idle,walk,walk_back,punch,punch_low,punch_combo,kick_front,kick_roundhouse,block,hit,knockdown,death_backward --out assets/fighters
+          test -s assets/fighters/john.glb
+          test -s assets/fighters/chris.glb
       - name: Import and export
         run: |
           mkdir -p build
@@ -63,6 +67,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view android-test >/dev/null 2>&1 || gh release create android-test --target "$GITHUB_SHA" --title "Android control test" --notes "Control and camera update; temporary CC0 fighters remain." --prerelease
-          gh release edit android-test --title "Steel Instinct 0.0.3 - control and camera update" --notes "Control and camera update; temporary CC0 fighters remain."
-          gh release upload android-test build/Steel-Instinct.apk --clobber
+          gh release view android-004 >/dev/null 2>&1 || gh release create android-004 --target "$GITHUB_SHA" --title "Android control test" --notes "Custom clothed fighters and fighting animations." --prerelease
+          gh release edit android-004 --title "Steel Instinct 0.0.4 - arcade rebuild" --notes "Custom clothed fighters and fighting animations."
+          gh release upload android-004 build/Steel-Instinct.apk --clobber
