@@ -64,6 +64,7 @@ jobs:
           godot --headless --path . --quit-after 120 2>&1 | tee /tmp/runtime.log
           godot --headless --path . res://scenes/arena.tscn --quit-after 120 2>&1 | tee -a /tmp/runtime.log
           if grep -E "SCRIPT ERROR|Parse Error|Invalid access|Invalid call" /tmp/runtime.log; then exit 1; fi
+          timeout 60 godot --headless --path . res://tools/check_combat.tscn
           godot --headless --verbose --path . --export-debug Android build/Steel-Instinct.apk
           test -s build/Steel-Instinct.apk
           "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify build/Steel-Instinct.apk
