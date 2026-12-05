@@ -92,5 +92,9 @@ func _draw() -> void:
   for offset in [Vector2(-1,0),Vector2(1,0),Vector2(0,-1),Vector2(0,1)]:
    draw_rect(Rect2(center()+offset*45*button_scale-Vector2.ONE*24*button_scale,Vector2.ONE*48*button_scale),tint)
  for i in range(1,5):
-  draw_circle(attack_center(i),32*button_scale,tint)
-  draw_string(ThemeDB.fallback_font,attack_center(i)+Vector2(-7,8),str(i),HORIZONTAL_ALIGNMENT_LEFT,-1,24,Color(1,1,1,maxf(button_opacity,0.45)))
+  var center_point:=attack_center(i)
+  var hue:=Color("#6fd3dc") if i<3 else Color("#f9a85e")
+  hue.a=maxf(button_opacity,0.55)
+  draw_circle(center_point,32*button_scale,Color(0.035,0.055,0.075,0.82 if i in fingers.values() else button_opacity))
+  draw_arc(center_point,31*button_scale,0,TAU,48,hue,2.5,true)
+  draw_string(ThemeDB.fallback_font,attack_center(i)+Vector2(-15,7),["","Р1","Р2","Н1","Н2"][i],HORIZONTAL_ALIGNMENT_LEFT,-1,24,Color(1,1,1,maxf(button_opacity,0.45)))

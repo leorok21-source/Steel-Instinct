@@ -41,22 +41,6 @@ jobs:
           export/android/debug_keystore_pass = "android"
           EOF
           cp "$HOME/.config/godot/editor_settings-4.tres" "$HOME/.config/godot/editor_settings-4.3.tres"
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - name: Generate clothed fighter models
-        run: |
-          mkdir -p assets/fighters
-          npx -y ara3d@0.22.0 export --params data/john.json --params data/chris.json --params data/hattori.json --params data/somchai.json --params data/viktor.json --params data/rafael.json --detail medium --formats glb --animations fight_idle,idle,walk,walk_back,punch,punch_low,punch_combo,kick_front,kick_roundhouse,block,hit,knockdown,death_backward --out assets/fighters
-          test -s assets/fighters/john.glb
-          for id in john chris hattori somchai viktor rafael; do test -s "assets/fighters/$id.glb"; done
-      - name: Prepare industrial environment textures
-        run: |
-          mkdir -p assets/stage
-          python3 -m pip install --quiet --break-system-packages numpy opencv-python-headless
-          curl -fL --retry 3 https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/old_depot_2k.hdr -o /tmp/depot.hdr
-          curl -fL --retry 3 https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_floor/concrete_floor_diff_1k.jpg -o assets/stage/floor.jpg
-          python3 tools/stage.py /tmp/depot.hdr assets/stage/depot.jpg
       - name: Import and export
         run: |
           mkdir -p build
@@ -65,6 +49,7 @@ jobs:
           godot --headless --path . res://scenes/arena.tscn --quit-after 120 2>&1 | tee -a /tmp/runtime.log
           if grep -E "SCRIPT ERROR|Parse Error|Invalid access|Invalid call" /tmp/runtime.log; then exit 1; fi
           timeout 60 godot --headless --path . res://tools/check_combat.tscn
+          xvfb-run -a godot --audio-driver Dummy --path . res://tools/preview.tscn
           godot --headless --verbose --path . --export-debug Android build/Steel-Instinct.apk
           test -s build/Steel-Instinct.apk
           "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify build/Steel-Instinct.apk
@@ -76,4 +61,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "android-006-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" build/Steel-Instinct.apk --target "$GITHUB_SHA" --title "Steel Instinct 0.0.6" --notes "Обновлены главное меню, камера боя, управление и анимации ударов." --prerelease
+          gh release create "android-007-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" build/Steel-Instinct.apk build/fight.png --target "$GITHUB_SHA" --title "Steel Instinct 0.0.7" --notes "Шесть новых рисованных бойцов, новая арена и постановка ударов." --prerelease

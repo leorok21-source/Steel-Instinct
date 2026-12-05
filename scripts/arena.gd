@@ -1,6 +1,8 @@
 extends Node3D
 
-var body_paths: Array[String]=[]
+var hit_pause := 0.0
+var clock := 0.0
+var impact := AudioStreamPlayer.new()
 var training:=false
 var match_won:=false
 var mode_label:Label
@@ -36,8 +38,6 @@ var arena_root: Node3D
 func _ready() -> void:
  rng.randomize()
  training=Session.mode=="training"
- for index in [Session.player,Session.enemy]:
-  body_paths.append("res://assets/fighters/"+str(Session.roster[index].id)+".glb")
  $UI/Notice.hide()
  touch = $UI/Touch
  touch.visible = OS.has_feature("mobile")
@@ -51,147 +51,44 @@ func _ready() -> void:
  camera.look_at(Vector3(0,1.16,0))
  build_stage()
  build_hud()
- if not ResourceLoader.exists(body_paths[0]) or not ResourceLoader.exists(body_paths[1]):
-  message.text = "Ошибка: модели не загружены"
-  ended = true
-  return
  for i in range(2):
-  var scene = load(body_paths[i])
-  var pivot := Node3D.new()
+  var profile: Dictionary=Session.roster[Session.player if i==0 else Session.enemy]
+  var pivot:=Node3D.new()
   add_child(pivot)
-  var body = scene.instantiate()
+  var body:=Sprite3D.new()
+  body.texture=load("res://assets/duel/"+str(profile.id)+".webp")
+  body.hframes=4
+  body.vframes=3
+  body.pixel_size=0.009
+  body.position.y=1.107
+  body.billboard=BaseMaterial3D.BILLBOARD_ENABLED
   pivot.add_child(body)
-  body.scale = Vector3.ONE * 1.16
-  var anim = find_anim(body)
-  if anim:
-   print("FIGHTER CLIPS: ",anim.get_animation_list())
-  var tint := Color(0.35,0.68,0.95) if i == 0 else Color(0.95,0.33,0.24)
-  # Each model has its own clothing and textures.
-  fighters.append({"root":pivot,"body":body,"anim":anim,"hp":1000,"x":-1.58 if i==0 else 1.58,"y":0.0,"vy":0.0,"busy":0.0,"hit_at":0.0,"pending":false,"damage":0,"reach":0.0,"block":false,"last":"","stun":0.0,"facing":1.0 if i==0 else -1.0})
+  fighters.append({"root":pivot,"body":body,"hp":1000,"x":0.0,"y":0.0,"vy":0.0,"busy":0.0,"hit_at":0.0,"pending":false,"damage":0,"reach":0.0,"block":false,"last":"","stun":0.0,"facing":1.0,"attack":1})
+ impact.stream=preload("res://assets/duel/contact.wav")
+ add_child(impact)
  reset_round()
 
-func find_anim(n: Node):
- if n is AnimationPlayer:
-  return n
- for c in n.get_children():
-  var a = find_anim(c)
-  if a:
-   return a
- return null
-
-func tint_meshes(n: Node, tint: Color) -> void:
- if n is MeshInstance3D:
-  for j in range(n.mesh.get_surface_count() if n.mesh else 0):
-   var mat = n.get_active_material(j)
-   if mat is StandardMaterial3D:
-    var copy = mat.duplicate()
-    copy.albedo_color = copy.albedo_color.lerp(tint,0.14)
-    n.set_surface_override_material(j,copy)
- for c in n.get_children():
-  tint_meshes(c,tint)
-
-func canon(value: String) -> String:
- var r:=RegEx.new()
- r.compile("[^a-z0-9]")
- return r.sub(value.to_lower(),"",true)
-
-func clip(i: int, candidates: Array, loop: bool = false) -> void:
- var f: Dictionary = fighters[i]
- var a = f.anim
- if not a:
-  return
- var cache_key := str(candidates)
- var cached: Dictionary = f.get("clips",{})
- if cached.has(cache_key) and f.last == cached[cache_key] and a.is_playing():
-  return
- var selected := ""
- for wanted in candidates:
-  for name in a.get_animation_list():
-   var key: String = canon(str(name).get_file())
-   if key == canon(str(wanted)):
-    selected = str(name)
-    break
-  if not selected.is_empty():
-   break
- if selected.is_empty():
-  for wanted in candidates:
-   for name in a.get_animation_list():
-    var key: String = str(name).to_lower().get_file()
-    if key.contains("crouch") or key.contains("sitting") or key.contains("kneel"):
-     continue
-    if key.begins_with(str(wanted).to_lower()+"_"):
-     selected = str(name)
-     break
-   if not selected.is_empty():
-    break
- if selected.is_empty():
-  return
- if f.last == selected and a.is_playing():
-  return
- cached[cache_key]=selected
- f.clips=cached
- f.last = selected
- var animation: Animation = a.get_animation(selected)
- animation.loop_mode = Animation.LOOP_LINEAR if loop else Animation.LOOP_NONE
- a.play(selected,0.07,1.0 if loop else anim_speed(f,animation))
-
-func anim_speed(f: Dictionary, animation: Animation) -> float:
- return clampf(animation.length / maxf(0.25,f.busy),0.9,2.6) if f.busy>0 else 1.0
-
-func block_mesh(pos: Vector3, dimensions: Vector3, color: Color) -> void:
- var m := MeshInstance3D.new()
- var mesh := BoxMesh.new()
- mesh.size = dimensions
- m.mesh = mesh
- var mat := StandardMaterial3D.new()
- mat.albedo_color = color
- mat.roughness = 0.83
- m.material_override = mat
- m.position = pos
- add_child(m)
-
 func build_stage() -> void:
- var env := WorldEnvironment.new()
- var e := Environment.new()
- e.background_mode = Environment.BG_COLOR
- e.background_color = Color("#161c26")
- e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
- e.ambient_light_color = Color("#9eb2d6")
- e.ambient_light_energy = 0.45
- env.environment=e
+ var layer:=CanvasLayer.new()
+ layer.layer=-1
+ add_child(layer)
+ var plate:=TextureRect.new()
+ plate.texture=preload("res://assets/duel/foundry.jpg")
+ plate.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+ plate.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
+ plate.mouse_filter=Control.MOUSE_FILTER_IGNORE
+ layer.add_child(plate)
+ plate.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+ var env:=WorldEnvironment.new()
+ env.environment=Environment.new()
+ env.environment.background_mode=Environment.BG_CANVAS
+ env.environment.background_canvas_max_layer=-1
  add_child(env)
- var backdrop:=MeshInstance3D.new()
- var quad:=QuadMesh.new()
- quad.size=Vector2(20,6.6)
- backdrop.mesh=quad
- backdrop.position=Vector3(0,2.2,-4.2)
- var bm:=StandardMaterial3D.new()
- bm.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
- bm.albedo_texture=load("res://assets/stage/depot.jpg")
- bm.albedo_color=Color(0.72,0.78,0.87)
- backdrop.material_override=bm
- add_child(backdrop)
- var floor_node:=MeshInstance3D.new()
- var plane:=PlaneMesh.new()
- plane.size=Vector2(24,10)
- floor_node.mesh=plane
- var fm:=StandardMaterial3D.new()
- fm.albedo_texture=load("res://assets/stage/floor.jpg")
- fm.albedo_color=Color("#a3a5a5")
- fm.uv1_scale=Vector3(10,5,1)
- fm.roughness=0.92
- floor_node.material_override=fm
- floor_node.position=Vector3(0,-0.02,0.6)
- add_child(floor_node)
- $Light.light_color=Color("#ffd7ab")
- $Light.light_energy=1.25
- $Light.rotation=Vector3(-0.70,-0.4,0)
- $Light.shadow_enabled=true
- var rim:=DirectionalLight3D.new()
- rim.rotation=Vector3(-0.30,2.2,0)
- rim.light_color=Color("#7c9dff")
- rim.light_energy=0.65
- add_child(rim)
+
+func pose(f:Dictionary,frame:int) -> void:
+ f.body.frame=frame
+ f.body.flip_h=f.facing<0
+ f.last=str(frame)
 
 func label_at(pos: Vector2, value: String, font_size: int) -> Label:
  var l := Label.new()
@@ -215,7 +112,7 @@ func build_hud() -> void:
   bar.value = 1000
   bar.show_percentage = false
   var fill := StyleBoxFlat.new()
-  fill.bg_color = Color("#a6d346")
+  fill.bg_color = Color("#55b8c2") if i==0 else Color("#d9864f")
   fill.border_color = Color("#d8d2ab")
   fill.set_border_width_all(2)
   var bg:=StyleBoxFlat.new()
@@ -315,6 +212,7 @@ func layout_hud() -> void:
 func reset_round() -> void:
  if fighters.size()!=2:
   return
+ hit_pause=0.0
  ended = false
  between_rounds=0.0
  intro_time=0.0 if training else 1.1
@@ -346,8 +244,8 @@ func reset_round() -> void:
   f.last=""
   hp_bars[i].value=1000
   f.root.position=Vector3(f.x,0,0)
-  f.body.rotation.y=(1.0 if i==0 else -1.0)*1.35
-  clip(i,["fight_idle","Fighting stance","Idle"],true)
+  f.facing=1.0 if i==0 else -1.0
+  pose(f,0)
 
 func toggle_weapon() -> void:
  if not ended and not settings.visible and intro_time<=0:
@@ -370,7 +268,7 @@ func strike(i: int, button: int) -> void:
  f.hit_at=f.busy*0.58
  f.pending=true
  f.damage=damage[button] if i==0 else roundi(damage[button]*0.55)
- f.reach=(1.55 if button<3 else 1.85)*float(profile.reach)
+ f.reach=(1.13 if button<3 else 1.45)*float(profile.reach)
  f.last=""
  if i==0:
   if chain_time<=0:
@@ -384,11 +282,8 @@ func strike(i: int, button: int) -> void:
   if weapon:
    f.damage+=20
    f.reach+=0.4
- match button:
-  1: clip(i,["Punch"])
-  2: clip(i,["punch_combo","Punch combo (jab, cross, hook)","Low punch"])
-  3: clip(i,["kick_front","Front kick"])
-  4: clip(i,["kick_roundhouse","Roundhouse kick"])
+ f.attack=button
+ pose(f,3)
 
 func damage_target(i: int) -> void:
  var f: Dictionary=fighters[i]
@@ -396,6 +291,9 @@ func damage_target(i: int) -> void:
  if absf(f.x-o.x)>f.reach or absf(f.y-o.y)>0.85:
   return
  var amount: int=int(f.damage*0.18) if o.block else int(f.damage)
+ hit_pause=0.045 if o.block else 0.065
+ impact.pitch_scale=1.22 if o.block else (1.10-0.07*f.attack)
+ impact.play()
  if training:
   training_damage+=amount
   message.text="Урон: %d   •   Всего: %d" % [amount,training_damage]
@@ -409,7 +307,7 @@ func damage_target(i: int) -> void:
  if not training:
   o.x=clampf(o.x+f.facing*0.20,-6.5,6.5)
  o.last=""
- clip(1-i,["Block (unarmed)","Block"] if o.block else ["hit","Hit reaction"])
+ pose(o,2 if o.block else (9 if f.attack==4 else 8))
  if o.hp<=0:
   finish(i)
 
@@ -434,8 +332,8 @@ func finish(winner: int) -> void:
   between_rounds=2.5
  touch.release_all()
  fighters[1-winner].last=""
- clip(1-winner,["Death (fall backward)","Knockdown"])
- clip(winner,["fight_idle","Fighting stance","Idle"],true)
+ pose(fighters[1-winner],10)
+ pose(fighters[winner],0)
 
 func _input(event: InputEvent) -> void:
  if event is InputEventJoypadButton and event.pressed and is_instance_valid(settings) and not settings.visible and not ended:
@@ -455,6 +353,10 @@ func _unhandled_key_input(event: InputEvent) -> void:
 func _physics_process(dt: float) -> void:
  if fighters.size()!=2 or settings.visible:
   return
+ if hit_pause>0:
+  hit_pause-=dt
+  return
+ clock+=dt
  if ended:
   if between_rounds>0:
    between_rounds-=dt
@@ -495,7 +397,7 @@ func _physics_process(dt: float) -> void:
  var dist: float=absf(fighters[0].x-fighters[1].x)
  var enemy_dir: float=signf(fighters[0].x-fighters[1].x)
  ai_wait-=dt
- var ai_axis: float=enemy_dir if not training and dist>1.35 else 0.0
+ var ai_axis: float=enemy_dir if not training and dist>0.98 else 0.0
  if not training and dist<1.8 and ai_wait<=0:
   strike(1,rng.randi_range(1,4))
   ai_wait=rng.randf_range(1.15,1.85)
@@ -508,6 +410,7 @@ func _physics_process(dt: float) -> void:
   f.busy=maxf(0,f.busy-dt)
   if f.pending and f.busy<=f.hit_at:
    f.pending=false
+   pose(f,3+int(f.attack))
    damage_target(i)
    if ended:
     break
@@ -516,9 +419,9 @@ func _physics_process(dt: float) -> void:
    if absf(a)>0.12:
     if absf(o.x-f.x)>0.72 or a*f.facing<0:
      f.x=clampf(f.x+a*3.0*dt,-6.5,6.5)
-    clip(i,["walk_back","Walk backwards","Walk"] if f.block else ["Walk"],true)
+    pose(f,2 if f.block else int(clock*6.0)%2)
    else:
-    clip(i,["fight_idle","Fighting stance","Idle"],true)
+    pose(f,0)
    if i==0 and jump_pressed and f.y<=0.001:
     f.vy=5.5
   f.vy-=18.0*dt
@@ -526,6 +429,14 @@ func _physics_process(dt: float) -> void:
   if f.y<=0:
    f.vy=0.0
   f.root.position=Vector3(f.x,f.y,0)
-  f.body.rotation.y=f.facing*1.35
+  if f.busy>0 and not f.pending and f.busy<f.hit_at*0.37:
+   pose(f,3)
+  elif f.y>0.03 and f.busy<=0 and f.stun<=0:
+   pose(f,11)
+  var thrust:=0.0
+  if f.busy>0 and not f.pending:
+   thrust=sin(clampf(f.busy/maxf(0.01,f.hit_at),0.0,1.0)*PI*0.5)*0.21
+  f.body.position.x=thrust*f.facing
+  f.body.position.y=1.107+(0.012*sin(clock*5.0+i) if f.busy<=0 and f.stun<=0 else 0.0)
  camera.position.x=lerpf(camera.position.x,(fighters[0].x+fighters[1].x)*0.5,dt*5.0)
  camera.size=lerpf(camera.size,maxf(2.95,dist/get_viewport().get_visible_rect().size.aspect()+0.95),dt*3.0)
