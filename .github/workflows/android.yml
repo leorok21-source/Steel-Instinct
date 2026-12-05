@@ -75,6 +75,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view android-005 >/dev/null 2>&1 || gh release create android-005 --target "$GITHUB_SHA" --title "Android control test" --notes "Main menu, six generated fighters, ten-match arcade, training, persistent coins. Krypt locked." --prerelease
-          gh release edit android-005 --title "Steel Instinct 0.0.5 - arcade and training" --notes "Main menu, six generated fighters, ten-match arcade, training, persistent coins. Krypt locked."
-          gh release upload android-005 build/Steel-Instinct.apk --clobber
+          gh release create "android-006-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" build/Steel-Instinct.apk --target "$GITHUB_SHA" --title "Steel Instinct 0.0.6" --notes "Обновлены главное меню, камера боя, управление и анимации ударов." --prerelease

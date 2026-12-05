@@ -10,18 +10,19 @@ var page: String="main"
 
 func _ready() -> void:
  var bg:=TextureRect.new()
- bg.texture=load("res://assets/stage/depot.jpg")
+ bg.texture=load("res://assets/menu.jpg")
  bg.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
  bg.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
  add_child(bg)
  bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
  var shade:=ColorRect.new()
- shade.color=Color(0.035,0.045,0.07,0.82)
+ shade.color=Color(0.035,0.045,0.07,0.26)
  add_child(shade)
  shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
  var center:=CenterContainer.new()
  add_child(center)
  center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+ center.anchor_right=0.52
  panel=VBoxContainer.new()
  panel.custom_minimum_size=Vector2(460,0)
  panel.add_theme_constant_override("separation",13)
@@ -48,17 +49,18 @@ func add_button(value:String, action:Callable, locked:bool=false) -> Button:
  b.custom_minimum_size=Vector2(460,57)
  b.add_theme_font_size_override("font_size",26)
  var normal:=StyleBoxFlat.new()
- normal.bg_color=Color("#252b36")
- normal.border_color=Color("#927b54")
+ normal.bg_color=Color("#182632ed")
+ normal.border_color=Color("#687d84")
  normal.set_border_width_all(1)
  normal.set_corner_radius_all(5)
  b.add_theme_stylebox_override("normal",normal)
  var focus:StyleBoxFlat=normal.duplicate()
- focus.bg_color=Color("#583338")
+ focus.bg_color=Color("#355462")
  b.add_theme_stylebox_override("hover",focus)
  b.add_theme_stylebox_override("pressed",focus)
  panel.add_child(b)
  b.disabled=locked
+ b.add_theme_stylebox_override("focus",focus)
  if not locked:
   b.pressed.connect(action)
  return b

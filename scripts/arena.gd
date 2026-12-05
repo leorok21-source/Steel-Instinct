@@ -61,13 +61,13 @@ func _ready() -> void:
   add_child(pivot)
   var body = scene.instantiate()
   pivot.add_child(body)
-  body.scale = Vector3.ONE * (1.12 if i == 0 else 1.18)
+  body.scale = Vector3.ONE * 1.16
   var anim = find_anim(body)
   if anim:
    print("FIGHTER CLIPS: ",anim.get_animation_list())
   var tint := Color(0.35,0.68,0.95) if i == 0 else Color(0.95,0.33,0.24)
   # Each model has its own clothing and textures.
-  fighters.append({"root":pivot,"body":body,"anim":anim,"hp":1000,"x":-2.2 if i==0 else 2.2,"y":0.0,"vy":0.0,"busy":0.0,"hit_at":0.0,"pending":false,"damage":0,"reach":0.0,"block":false,"last":"","stun":0.0,"facing":1.0 if i==0 else -1.0})
+  fighters.append({"root":pivot,"body":body,"anim":anim,"hp":1000,"x":-1.58 if i==0 else 1.58,"y":0.0,"vy":0.0,"busy":0.0,"hit_at":0.0,"pending":false,"damage":0,"reach":0.0,"block":false,"last":"","stun":0.0,"facing":1.0 if i==0 else -1.0})
  reset_round()
 
 func find_anim(n: Node):
@@ -100,6 +100,10 @@ func clip(i: int, candidates: Array, loop: bool = false) -> void:
  var a = f.anim
  if not a:
   return
+ var cache_key := str(candidates)
+ var cached: Dictionary = f.get("clips",{})
+ if cached.has(cache_key) and f.last == cached[cache_key] and a.is_playing():
+  return
  var selected := ""
  for wanted in candidates:
   for name in a.get_animation_list():
@@ -124,6 +128,8 @@ func clip(i: int, candidates: Array, loop: bool = false) -> void:
   return
  if f.last == selected and a.is_playing():
   return
+ cached[cache_key]=selected
+ f.clips=cached
  f.last = selected
  var animation: Animation = a.get_animation(selected)
  animation.loop_mode = Animation.LOOP_LINEAR if loop else Animation.LOOP_NONE
@@ -330,7 +336,7 @@ func reset_round() -> void:
  for i in range(2):
   var f: Dictionary = fighters[i]
   f.hp=1000
-  f.x=-2.2 if i==0 else 2.2
+  f.x=-1.58 if i==0 else 1.58
   f.y=0.0
   f.vy=0.0
   f.busy=0.0
@@ -341,10 +347,10 @@ func reset_round() -> void:
   hp_bars[i].value=1000
   f.root.position=Vector3(f.x,0,0)
   f.body.rotation.y=(1.0 if i==0 else -1.0)*1.35
-  clip(i,["Fighting stance","Idle"],true)
+  clip(i,["fight_idle","Fighting stance","Idle"],true)
 
 func toggle_weapon() -> void:
- if not ended:
+ if not ended and not settings.visible and intro_time<=0:
   weapon = not weapon
   message.text = "Оружейный режим (тест урона)" if weapon else "Рукопашный режим"
 
@@ -359,11 +365,12 @@ func strike(i: int, button: int) -> void:
   return
  var damage := [0,55,85,70,105]
  var duration := [0.0,0.48,0.70,0.65,0.80]
- f.busy=duration[button]
+ var profile: Dictionary=Session.roster[Session.player if i==0 else Session.enemy]
+ f.busy=duration[button]/float(profile.speed)
  f.hit_at=f.busy*0.58
  f.pending=true
  f.damage=damage[button] if i==0 else roundi(damage[button]*0.55)
- f.reach=1.55 if button<3 else 1.85
+ f.reach=(1.55 if button<3 else 1.85)*float(profile.reach)
  f.last=""
  if i==0:
   if chain_time<=0:
@@ -379,9 +386,9 @@ func strike(i: int, button: int) -> void:
    f.reach+=0.4
  match button:
   1: clip(i,["Punch"])
-  2: clip(i,["Punch combo (jab, cross, hook)","Low punch"])
-  3: clip(i,["Front kick"])
-  4: clip(i,["Roundhouse kick"])
+  2: clip(i,["punch_combo","Punch combo (jab, cross, hook)","Low punch"])
+  3: clip(i,["kick_front","Front kick"])
+  4: clip(i,["kick_roundhouse","Roundhouse kick"])
 
 func damage_target(i: int) -> void:
  var f: Dictionary=fighters[i]
@@ -402,7 +409,7 @@ func damage_target(i: int) -> void:
  if not training:
   o.x=clampf(o.x+f.facing*0.20,-6.5,6.5)
  o.last=""
- clip(1-i,["Block (unarmed)","Block"] if o.block else ["Hit reaction"])
+ clip(1-i,["Block (unarmed)","Block"] if o.block else ["hit","Hit reaction"])
  if o.hp<=0:
   finish(i)
 
@@ -428,7 +435,13 @@ func finish(winner: int) -> void:
  touch.release_all()
  fighters[1-winner].last=""
  clip(1-winner,["Death (fall backward)","Knockdown"])
- clip(winner,["Fighting stance","Idle"],true)
+ clip(winner,["fight_idle","Fighting stance","Idle"],true)
+
+func _input(event: InputEvent) -> void:
+ if event is InputEventJoypadButton and event.pressed and is_instance_valid(settings) and not settings.visible and not ended:
+  if event.button_index in [JOY_BUTTON_A,JOY_BUTTON_B,JOY_BUTTON_X,JOY_BUTTON_Y]:
+   strike(0,[3,4,1,2][event.button_index])
+   get_viewport().set_input_as_handled()
 
 func _unhandled_key_input(event: InputEvent) -> void:
  if event is InputEventKey and event.pressed and not event.echo:
@@ -469,9 +482,14 @@ func _physics_process(dt: float) -> void:
   return
  var axis: float=motion.x
  var jump: bool=motion.y< -0.5
- if not OS.has_feature("mobile"):
-  axis=Input.get_axis("ui_left","ui_right")
-  jump=Input.is_action_pressed("ui_up")
+ var horizontal := Input.get_axis("ui_left","ui_right")+float(Input.is_physical_key_pressed(KEY_D))-float(Input.is_physical_key_pressed(KEY_A))
+ for device in Input.get_connected_joypads():
+  var analog := Input.get_joy_axis(device,JOY_AXIS_LEFT_X)
+  if absf(analog)>0.24 and absf(analog)>absf(horizontal):
+   horizontal=analog
+ if absf(horizontal)>absf(axis):
+  axis=clampf(horizontal,-1,1)
+ jump=jump or Input.is_action_pressed("ui_up") or Input.is_physical_key_pressed(KEY_W)
  var jump_pressed: bool = jump and not jump_held
  jump_held = jump
  var dist: float=absf(fighters[0].x-fighters[1].x)
@@ -498,9 +516,9 @@ func _physics_process(dt: float) -> void:
    if absf(a)>0.12:
     if absf(o.x-f.x)>0.72 or a*f.facing<0:
      f.x=clampf(f.x+a*3.0*dt,-6.5,6.5)
-    clip(i,["Walk backwards","Walk"] if f.block else ["Walk"],true)
+    clip(i,["walk_back","Walk backwards","Walk"] if f.block else ["Walk"],true)
    else:
-    clip(i,["Fighting stance","Idle"],true)
+    clip(i,["fight_idle","Fighting stance","Idle"],true)
    if i==0 and jump_pressed and f.y<=0.001:
     f.vy=5.5
   f.vy-=18.0*dt
@@ -510,4 +528,4 @@ func _physics_process(dt: float) -> void:
   f.root.position=Vector3(f.x,f.y,0)
   f.body.rotation.y=f.facing*1.35
  camera.position.x=lerpf(camera.position.x,(fighters[0].x+fighters[1].x)*0.5,dt*5.0)
- camera.size=lerpf(camera.size,maxf(3.15,dist*0.59+1.0),dt*3.0)
+ camera.size=lerpf(camera.size,maxf(2.95,dist/get_viewport().get_visible_rect().size.aspect()+0.95),dt*3.0)
