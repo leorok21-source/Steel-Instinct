@@ -1,0 +1,41 @@
+{
+  "kind": "ara-character",
+  "version": 1,
+  "preset": "The MMA Fighter",
+  "params": {
+    "name": "hattori",
+    "seed": 330,
+    "gender": 1,
+    "age": 0.54,
+    "muscle": 0.73,
+    "weight": 0.42,
+    "height": 0.53,
+    "african": 0,
+    "asian": 1,
+    "caucasian": 0,
+    "hair": "short02",
+    "hairTint": "#201c19",
+    "facialHair": "none",
+    "tattoos": [],
+    "outfit": "none",
+    "top": "fatigue_shirt",
+    "bottom": "fatigue_pants",
+    "shoes": "sneakers",
+    "accessories": [
+      "sport_gloves"
+    ],
+    "garmentStyles": {
+      "fatigue_shirt": {
+        "pattern": "solid",
+        "color": "#222b3f"
+      },
+      "fatigue_pants": {
+        "pattern": "solid",
+        "color": "#11151d"
+      }
+    },
+    "faceShapes": false,
+    "speechShapes": false,
+    "faceBones": false
+  }
+}

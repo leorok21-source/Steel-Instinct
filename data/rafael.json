@@ -1,0 +1,41 @@
+{
+  "kind": "ara-character",
+  "version": 1,
+  "preset": "The MMA Fighter",
+  "params": {
+    "name": "rafael",
+    "seed": 663,
+    "gender": 1,
+    "age": 0.5,
+    "muscle": 0.8,
+    "weight": 0.45,
+    "height": 0.53,
+    "african": 0.55,
+    "asian": 0.05,
+    "caucasian": 0.4,
+    "hair": "short02",
+    "hairTint": "#201c19",
+    "facialHair": "none",
+    "tattoos": [],
+    "outfit": "none",
+    "top": "singlet",
+    "bottom": "fatigue_pants",
+    "shoes": "sneakers",
+    "accessories": [
+      "sport_gloves"
+    ],
+    "garmentStyles": {
+      "singlet": {
+        "pattern": "rib",
+        "color": "#1c6a47"
+      },
+      "fatigue_pants": {
+        "pattern": "solid",
+        "color": "#ded5b8"
+      }
+    },
+    "faceShapes": false,
+    "speechShapes": false,
+    "faceBones": false
+  }
+}

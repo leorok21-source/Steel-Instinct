@@ -1,6 +1,11 @@
 extends Node3D
 
-const BODY_PATHS = ["res://assets/fighters/john.glb","res://assets/fighters/chris.glb"]
+var body_paths: Array[String]=[]
+var training:=false
+var match_won:=false
+var mode_label:Label
+var back_button:Button
+var training_damage:=0
 var touch
 var fighters: Array[Dictionary] = []
 var motion := Vector2.ZERO
@@ -30,6 +35,9 @@ var arena_root: Node3D
 
 func _ready() -> void:
  rng.randomize()
+ training=Session.mode=="training"
+ for index in [Session.player,Session.enemy]:
+  body_paths.append("res://assets/fighters/"+str(Session.roster[index].id)+".glb")
  $UI/Notice.hide()
  touch = $UI/Touch
  touch.visible = OS.has_feature("mobile")
@@ -43,12 +51,12 @@ func _ready() -> void:
  camera.look_at(Vector3(0,1.16,0))
  build_stage()
  build_hud()
- if not ResourceLoader.exists(BODY_PATHS[0]) or not ResourceLoader.exists(BODY_PATHS[1]):
+ if not ResourceLoader.exists(body_paths[0]) or not ResourceLoader.exists(body_paths[1]):
   message.text = "Ошибка: модели не загружены"
   ended = true
   return
  for i in range(2):
-  var scene = load(BODY_PATHS[i])
+  var scene = load(body_paths[i])
   var pivot := Node3D.new()
   add_child(pivot)
   var body = scene.instantiate()
@@ -191,8 +199,8 @@ func label_at(pos: Vector2, value: String, font_size: int) -> Label:
  return l
 
 func build_hud() -> void:
- player_name=label_at(Vector2(42,12),"ДЖОН ЛИ",24)
- enemy_name=label_at(Vector2(943,12),"КРИС МАКХОЛЛ",24)
+ player_name=label_at(Vector2(42,12),str(Session.roster[Session.player].name).to_upper(),24)
+ enemy_name=label_at(Vector2(943,12),str(Session.roster[Session.enemy].name).to_upper(),24)
  for i in range(2):
   var bar := ProgressBar.new()
   bar.position = Vector2(42 if i==0 else 788,48)
@@ -263,9 +271,17 @@ func build_hud() -> void:
  restart.position = Vector2(560,142)
  $UI.add_child(restart)
  restart.pressed.connect(func():
-  rounds=[0,0]
-  reset_round()
+  if match_won and not training:
+   Session.next_match()
+  else:
+   rounds=[0,0]
+   reset_round()
  )
+ back_button=Button.new()
+ back_button.text="В меню"
+ $UI.add_child(back_button)
+ back_button.pressed.connect(func():get_tree().change_scene_to_file(Session.MENU))
+ mode_label=label_at(Vector2.ZERO,"",19)
  get_viewport().size_changed.connect(layout_hud)
  layout_hud()
 
@@ -285,14 +301,22 @@ func layout_hud() -> void:
  menu_button.position.x=w-190
  restart_button.position.x=w/2.0-65
  settings.position.x=w-400
+ back_button.position=Vector2(32,94)
+ mode_label.position=Vector2(w/2.0-220,67)
+ mode_label.size.x=440
+ mode_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 
 func reset_round() -> void:
  if fighters.size()!=2:
   return
  ended = false
  between_rounds=0.0
- intro_time=1.1
- restart_button.hide()
+ intro_time=0.0 if training else 1.1
+ match_won=false
+ restart_button.text="Сброс тренировки" if training else "Повторить бой"
+ restart_button.visible=training
+ training_damage=0
+ mode_label.text="ТРЕНИРОВКА" if training else "БОЙ %d / 10   •   %d монет" % [Session.match_no,Session.money]
  motion = Vector2.ZERO
  touch.release_all()
  weapon = false
@@ -302,7 +326,7 @@ func reset_round() -> void:
  jump_held = false
  time_left = 90.0
  ai_wait = 1.5
- message.text = "РАУНД "+str(rounds[0]+rounds[1]+1)
+ message.text = "Свободная тренировка" if training else "РАУНД "+str(rounds[0]+rounds[1]+1)
  for i in range(2):
   var f: Dictionary = fighters[i]
   f.hp=1000
@@ -315,6 +339,8 @@ func reset_round() -> void:
   f.block=false
   f.last=""
   hp_bars[i].value=1000
+  f.root.position=Vector3(f.x,0,0)
+  f.body.rotation.y=(1.0 if i==0 else -1.0)*1.35
   clip(i,["Fighting stance","Idle"],true)
 
 func toggle_weapon() -> void:
@@ -363,12 +389,18 @@ func damage_target(i: int) -> void:
  if absf(f.x-o.x)>f.reach or absf(f.y-o.y)>0.85:
   return
  var amount: int=int(f.damage*0.18) if o.block else int(f.damage)
- o.hp=maxi(0,o.hp-amount)
+ if training:
+  training_damage+=amount
+  message.text="Урон: %d   •   Всего: %d" % [amount,training_damage]
+  o.hp=1000
+ else:
+  o.hp=maxi(0,o.hp-amount)
  hp_bars[1-i].value=o.hp
  o.pending=false
  o.busy=0.0
  o.stun=0.12 if o.block else 0.32
- o.x=clampf(o.x+f.facing*0.20,-6.5,6.5)
+ if not training:
+  o.x=clampf(o.x+f.facing*0.20,-6.5,6.5)
  o.last=""
  clip(1-i,["Block (unarmed)","Block"] if o.block else ["Hit reaction"])
  if o.hp<=0:
@@ -378,7 +410,17 @@ func finish(winner: int) -> void:
  ended=true
  rounds[winner]+=1
  if rounds[winner]>=2:
-  message.text="ПОБЕДА!" if winner==0 else "ПОРАЖЕНИЕ"
+  match_won=winner==0
+  if match_won:
+   var reward:int=100+50*Session.match_no
+   if Session.match_no==10:
+    reward+=1000
+   Session.award(reward)
+   message.text="АРКАДА ПРОЙДЕНА! +%d" % reward if Session.match_no==10 else "ПОБЕДА! +%d монет" % reward
+   restart_button.text="В меню" if Session.match_no==10 else "Следующий бой"
+  else:
+   message.text="ПОРАЖЕНИЕ"
+   restart_button.text="Повторить бой"
   restart_button.show()
  else:
   message.text="НОКАУТ  •  %d : %d" % [rounds[0],rounds[1]]
@@ -411,8 +453,9 @@ func _physics_process(dt: float) -> void:
   if intro_time<=0:
    message.text="БОЙ!"
   return
- time_left=maxf(0,time_left-dt)
- clock_label.text=str(ceili(time_left))
+ if not training:
+  time_left=maxf(0,time_left-dt)
+ clock_label.text="∞" if training else str(ceili(time_left))
  chain_time=maxf(0,chain_time-dt)
  buffer_time=maxf(0,buffer_time-dt)
  if buffer_time<=0:
@@ -421,7 +464,7 @@ func _physics_process(dt: float) -> void:
   var next_button: int=buffered_attack
   buffered_attack=0
   strike(0,next_button)
- if time_left<=0:
+ if not training and time_left<=0:
   finish(0 if fighters[0].hp>=fighters[1].hp else 1)
   return
  var axis: float=motion.x
@@ -434,8 +477,8 @@ func _physics_process(dt: float) -> void:
  var dist: float=absf(fighters[0].x-fighters[1].x)
  var enemy_dir: float=signf(fighters[0].x-fighters[1].x)
  ai_wait-=dt
- var ai_axis: float=enemy_dir if dist>1.35 else 0.0
- if dist<1.8 and ai_wait<=0:
+ var ai_axis: float=enemy_dir if not training and dist>1.35 else 0.0
+ if not training and dist<1.8 and ai_wait<=0:
   strike(1,rng.randi_range(1,4))
   ai_wait=rng.randf_range(1.15,1.85)
  for i in range(2):

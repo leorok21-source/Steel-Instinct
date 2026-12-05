@@ -38,10 +38,6 @@
         "pattern": "nappa",
         "color": "#17191c",
         "color2": "#35363a"
-      },
-      "combat_boots": {
-        "pattern": "leather",
-        "color": "#222329"
       }
     },
     "faceShapes": false,

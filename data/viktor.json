@@ -1,0 +1,41 @@
+{
+  "kind": "ara-character",
+  "version": 1,
+  "preset": "The Soldier",
+  "params": {
+    "name": "viktor",
+    "seed": 552,
+    "gender": 1,
+    "age": 0.64,
+    "muscle": 0.97,
+    "weight": 0.73,
+    "height": 0.66,
+    "african": 0,
+    "asian": 0,
+    "caucasian": 1,
+    "hair": "buzz",
+    "hairColor": "#77583a",
+    "facialHair": "stubble",
+    "outfit": "none",
+    "top": "fatigue_shirt",
+    "bottom": "fatigue_pants",
+    "shoes": "combat_boots",
+    "accessories": [
+      "sport_gloves",
+      "belt"
+    ],
+    "garmentStyles": {
+      "fatigue_shirt": {
+        "pattern": "solid",
+        "color": "#213f53"
+      },
+      "fatigue_pants": {
+        "pattern": "solid",
+        "color": "#25303c"
+      }
+    },
+    "faceShapes": false,
+    "speechShapes": false,
+    "faceBones": false
+  }
+}

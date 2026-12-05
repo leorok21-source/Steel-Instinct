@@ -47,9 +47,9 @@ jobs:
       - name: Generate clothed fighter models
         run: |
           mkdir -p assets/fighters
-          npx -y ara3d@0.22.0 export --params data/john.json --params data/chris.json --detail medium --formats glb --animations fight_idle,idle,walk,walk_back,punch,punch_low,punch_combo,kick_front,kick_roundhouse,block,hit,knockdown,death_backward --out assets/fighters
+          npx -y ara3d@0.22.0 export --params data/john.json --params data/chris.json --params data/hattori.json --params data/somchai.json --params data/viktor.json --params data/rafael.json --detail medium --formats glb --animations fight_idle,idle,walk,walk_back,punch,punch_low,punch_combo,kick_front,kick_roundhouse,block,hit,knockdown,death_backward --out assets/fighters
           test -s assets/fighters/john.glb
-          test -s assets/fighters/chris.glb
+          for id in john chris hattori somchai viktor rafael; do test -s "assets/fighters/$id.glb"; done
       - name: Prepare industrial environment textures
         run: |
           mkdir -p assets/stage
@@ -62,6 +62,7 @@ jobs:
           mkdir -p build
           godot --headless --editor --import --path . --quit
           godot --headless --path . --quit-after 120 2>&1 | tee /tmp/runtime.log
+          godot --headless --path . res://scenes/arena.tscn --quit-after 120 2>&1 | tee -a /tmp/runtime.log
           if grep -E "SCRIPT ERROR|Parse Error|Invalid access|Invalid call" /tmp/runtime.log; then exit 1; fi
           godot --headless --verbose --path . --export-debug Android build/Steel-Instinct.apk
           test -s build/Steel-Instinct.apk
@@ -74,6 +75,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view android-004 >/dev/null 2>&1 || gh release create android-004 --target "$GITHUB_SHA" --title "Android control test" --notes "Custom clothed fighters and fighting animations." --prerelease
-          gh release edit android-004 --title "Steel Instinct 0.0.4 - arcade rebuild" --notes "Custom clothed fighters and fighting animations."
-          gh release upload android-004 build/Steel-Instinct.apk --clobber
+          gh release view android-005 >/dev/null 2>&1 || gh release create android-005 --target "$GITHUB_SHA" --title "Android control test" --notes "Main menu, six generated fighters, ten-match arcade, training, persistent coins. Krypt locked." --prerelease
+          gh release edit android-005 --title "Steel Instinct 0.0.5 - arcade and training" --notes "Main menu, six generated fighters, ten-match arcade, training, persistent coins. Krypt locked."
+          gh release upload android-005 build/Steel-Instinct.apk --clobber

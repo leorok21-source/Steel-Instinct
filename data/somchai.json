@@ -1,0 +1,42 @@
+{
+  "kind": "ara-character",
+  "version": 1,
+  "preset": "The MMA Fighter",
+  "params": {
+    "name": "somchai",
+    "seed": 441,
+    "gender": 1,
+    "age": 0.51,
+    "muscle": 0.86,
+    "weight": 0.46,
+    "height": 0.53,
+    "african": 0,
+    "asian": 1,
+    "caucasian": 0,
+    "hair": "buzz",
+    "hairTint": "#201c19",
+    "facialHair": "none",
+    "tattoos": [],
+    "outfit": "none",
+    "top": "singlet",
+    "bottom": "resort_shorts",
+    "shoes": "sneakers",
+    "accessories": [
+      "sport_gloves"
+    ],
+    "garmentStyles": {
+      "singlet": {
+        "pattern": "rib",
+        "color": "#204b86"
+      },
+      "resort_shorts": {
+        "pattern": "solid",
+        "color": "#9d711f",
+        "color2": "#202d49"
+      }
+    },
+    "faceShapes": false,
+    "speechShapes": false,
+    "faceBones": false
+  }
+}
