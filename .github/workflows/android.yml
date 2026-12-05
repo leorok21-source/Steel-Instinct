@@ -50,6 +50,13 @@ jobs:
           npx -y ara3d@0.22.0 export --params data/john.json --params data/chris.json --detail medium --formats glb --animations fight_idle,idle,walk,walk_back,punch,punch_low,punch_combo,kick_front,kick_roundhouse,block,hit,knockdown,death_backward --out assets/fighters
           test -s assets/fighters/john.glb
           test -s assets/fighters/chris.glb
+      - name: Prepare industrial environment textures
+        run: |
+          mkdir -p assets/stage
+          python3 -m pip install --quiet --break-system-packages numpy opencv-python-headless
+          curl -fL --retry 3 https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/old_depot_2k.hdr -o /tmp/depot.hdr
+          curl -fL --retry 3 https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_floor/concrete_floor_diff_1k.jpg -o assets/stage/floor.jpg
+          python3 tools/stage.py /tmp/depot.hdr assets/stage/depot.jpg
       - name: Import and export
         run: |
           mkdir -p build

@@ -1,1 +1,1 @@
-MakeHuman character data (CC0) via Ara3D (MIT), https://github.com/olatunde85/3d-gen. Animation data from the CMU Graphics Lab Motion Capture Database (mocap.cs.cmu.edu), funded by NSF EIA-0196217, and Ara3D authored clips. No Mortal Kombat assets.
+MakeHuman character data CC0 via Ara3D MIT. Animation data from CMU Graphics Lab Motion Capture Database (mocap.cs.cmu.edu), funded by NSF EIA-0196217, and Ara3D keyframes. Old Depot by Sergej Majboroda and Concrete Floor by eye-candy.xyz, Poly Haven CC0. No Mortal Kombat assets.

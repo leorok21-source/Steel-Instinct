@@ -6,11 +6,18 @@ var fighters: Array[Dictionary] = []
 var motion := Vector2.ZERO
 var hp_bars: Array[ProgressBar] = []
 var clock_label: Label
+var player_name: Label
+var enemy_name: Label
+var menu_button: Button
+var restart_button: Button
 var message: Label
 var settings: VBoxContainer
 var time_left := 90.0
 var ai_wait := 0.0
 var ended := false
+var rounds := [0,0]
+var between_rounds := 0.0
+var intro_time := 0.0
 var weapon := false
 var chain: Array[int] = []
 var chain_time := 0.0
@@ -75,6 +82,11 @@ func tint_meshes(n: Node, tint: Color) -> void:
  for c in n.get_children():
   tint_meshes(c,tint)
 
+func canon(value: String) -> String:
+ var r:=RegEx.new()
+ r.compile("[^a-z0-9]")
+ return r.sub(value.to_lower(),"",true)
+
 func clip(i: int, candidates: Array, loop: bool = false) -> void:
  var f: Dictionary = fighters[i]
  var a = f.anim
@@ -83,8 +95,8 @@ func clip(i: int, candidates: Array, loop: bool = false) -> void:
  var selected := ""
  for wanted in candidates:
   for name in a.get_animation_list():
-   var key: String = str(name).to_lower().get_file().replace("_"," ")
-   if key == str(wanted).to_lower().replace("_"," "):
+   var key: String = canon(str(name).get_file())
+   if key == canon(str(wanted)):
     selected = str(name)
     break
   if not selected.is_empty():
@@ -128,58 +140,59 @@ func build_stage() -> void:
  var env := WorldEnvironment.new()
  var e := Environment.new()
  e.background_mode = Environment.BG_COLOR
- e.background_color = Color("#17232e")
+ e.background_color = Color("#161c26")
  e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
- e.ambient_light_color = Color("#b4c1d6")
- e.ambient_light_energy = 0.65
- env.environment = e
+ e.ambient_light_color = Color("#9eb2d6")
+ e.ambient_light_energy = 0.45
+ env.environment=e
  add_child(env)
- block_mesh(Vector3(0,-0.16,0),Vector3(22,0.32,7),Color("#50565a"))
- block_mesh(Vector3(0,2.7,-3.7),Vector3(24,5.5,0.4),Color("#303942"))
- for j in range(-5,6):
-  block_mesh(Vector3(j*2.2,2.7,-3.3),Vector3(0.22,5.5,0.45),Color("#20272e"))
-  block_mesh(Vector3(j*2.2,3.8,-3.05),Vector3(1.4,0.12,0.18),Color("#b7864d"))
- for j in range(-9,10):
-  block_mesh(Vector3(j*1.2,0.006,0),Vector3(0.02,0.012,6.8),Color("#363e43"))
- # Layered industrial architecture, steel beams, windows, cargo and practical lamps.
- for j in range(-4,5):
-  var x := j*2.65
-  block_mesh(Vector3(x,2.9,-3.43),Vector3(1.9,1.65,0.06),Color("#182e40"))
-  for k in [-0.58,0.0,0.58]:
-   block_mesh(Vector3(x+k,2.9,-3.36),Vector3(0.055,1.65,0.07),Color("#687581"))
-  block_mesh(Vector3(x,2.9,-3.35),Vector3(1.9,0.06,0.07),Color("#687581"))
-  block_mesh(Vector3(x,4.45,-2.8),Vector3(0.13,0.2,2.8),Color("#1d252c"))
-  if j%2==0:
-   block_mesh(Vector3(x,0.45,-2.65),Vector3(1.1,0.9,0.85),Color("#544b40"))
-   for k in [-0.45,0.45]:
-    block_mesh(Vector3(x+k,0.45,-2.20),Vector3(0.10,0.9,0.07),Color("#89735a"))
-   block_mesh(Vector3(x,0.45,-2.19),Vector3(1.1,0.10,0.08),Color("#89735a"))
-   var practical := OmniLight3D.new()
-   practical.position=Vector3(x,3.2,-2.4)
-   practical.light_color=Color("#e9ad69")
-   practical.light_energy=0.65
-   practical.omni_range=4.5
-   add_child(practical)
- for z in [-2.4,2.4]:
-  block_mesh(Vector3(0,0.015,z),Vector3(22,0.012,0.08),Color("#a98a43"))
- var light := OmniLight3D.new()
- light.position = Vector3(0,4,2)
- light.light_color = Color("#ffd2aa")
- light.light_energy = 2.0
- light.omni_range = 12.0
- add_child(light)
+ var backdrop:=MeshInstance3D.new()
+ var quad:=QuadMesh.new()
+ quad.size=Vector2(20,6.6)
+ backdrop.mesh=quad
+ backdrop.position=Vector3(0,2.2,-4.2)
+ var bm:=StandardMaterial3D.new()
+ bm.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+ bm.albedo_texture=load("res://assets/stage/depot.jpg")
+ bm.albedo_color=Color(0.72,0.78,0.87)
+ backdrop.material_override=bm
+ add_child(backdrop)
+ var floor_node:=MeshInstance3D.new()
+ var plane:=PlaneMesh.new()
+ plane.size=Vector2(24,10)
+ floor_node.mesh=plane
+ var fm:=StandardMaterial3D.new()
+ fm.albedo_texture=load("res://assets/stage/floor.jpg")
+ fm.albedo_color=Color("#a3a5a5")
+ fm.uv1_scale=Vector3(10,5,1)
+ fm.roughness=0.92
+ floor_node.material_override=fm
+ floor_node.position=Vector3(0,-0.02,0.6)
+ add_child(floor_node)
+ $Light.light_color=Color("#ffd7ab")
+ $Light.light_energy=1.25
+ $Light.rotation=Vector3(-0.70,-0.4,0)
+ $Light.shadow_enabled=true
+ var rim:=DirectionalLight3D.new()
+ rim.rotation=Vector3(-0.30,2.2,0)
+ rim.light_color=Color("#7c9dff")
+ rim.light_energy=0.65
+ add_child(rim)
 
 func label_at(pos: Vector2, value: String, font_size: int) -> Label:
  var l := Label.new()
  l.position = pos
  l.text = value
  l.add_theme_font_size_override("font_size",font_size)
+ l.add_theme_color_override("font_color",Color("#fff4dd"))
+ l.add_theme_color_override("font_outline_color",Color("#16151a"))
+ l.add_theme_constant_override("outline_size",4)
  $UI.add_child(l)
  return l
 
 func build_hud() -> void:
- label_at(Vector2(42,12),"ДЖОН ЛИ",24)
- label_at(Vector2(943,12),"КРИС МАКХОЛЛ",24)
+ player_name=label_at(Vector2(42,12),"ДЖОН ЛИ",24)
+ enemy_name=label_at(Vector2(943,12),"КРИС МАКХОЛЛ",24)
  for i in range(2):
   var bar := ProgressBar.new()
   bar.position = Vector2(42 if i==0 else 788,48)
@@ -188,13 +201,23 @@ func build_hud() -> void:
   bar.value = 1000
   bar.show_percentage = false
   var fill := StyleBoxFlat.new()
-  fill.bg_color = Color("#41bfaa") if i==0 else Color("#e25a4d")
+  fill.bg_color = Color("#a6d346")
+  fill.border_color = Color("#d8d2ab")
+  fill.set_border_width_all(2)
+  var bg:=StyleBoxFlat.new()
+  bg.bg_color=Color("#5e252c")
+  bg.border_color=Color("#a7a099")
+  bg.set_border_width_all(2)
+  bar.add_theme_stylebox_override("background",bg)
+  if i==1:
+   bar.fill_mode=ProgressBar.FILL_END_TO_BEGIN
   bar.add_theme_stylebox_override("fill",fill)
   $UI.add_child(bar)
   hp_bars.append(bar)
  clock_label = label_at(Vector2(604,18),"90",36)
  message = label_at(Vector2(430,90),"",26)
  var btn := Button.new()
+ menu_button=btn
  btn.text = "Настройки"
  btn.position = Vector2(1060,100)
  $UI.add_child(btn)
@@ -235,15 +258,41 @@ func build_hud() -> void:
  alpha.value_changed.connect(func(v): touch.configure(mode.selected==0,v,sc.value))
  sc.value_changed.connect(func(v): touch.configure(mode.selected==0,alpha.value,v))
  var restart := Button.new()
+ restart_button=restart
  restart.text = "Новый бой"
  restart.position = Vector2(560,142)
  $UI.add_child(restart)
- restart.pressed.connect(reset_round)
+ restart.pressed.connect(func():
+  rounds=[0,0]
+  reset_round()
+ )
+ get_viewport().size_changed.connect(layout_hud)
+ layout_hud()
+
+func layout_hud() -> void:
+ var w:=get_viewport().get_visible_rect().size.x
+ var bw:=(w-215.0)/2.0
+ player_name.position.x=32
+ enemy_name.position.x=w-enemy_name.get_minimum_size().x-32
+ hp_bars[0].position.x=32
+ hp_bars[1].position.x=w-bw-32
+ for bar in hp_bars:
+  bar.size.x=bw
+ clock_label.position.x=w/2.0-25
+ message.position.x=w/2.0-220
+ message.size.x=440
+ message.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+ menu_button.position.x=w-190
+ restart_button.position.x=w/2.0-65
+ settings.position.x=w-400
 
 func reset_round() -> void:
  if fighters.size()!=2:
   return
  ended = false
+ between_rounds=0.0
+ intro_time=1.1
+ restart_button.hide()
  motion = Vector2.ZERO
  touch.release_all()
  weapon = false
@@ -253,7 +302,7 @@ func reset_round() -> void:
  jump_held = false
  time_left = 90.0
  ai_wait = 1.5
- message.text = "БОЙ!"
+ message.text = "РАУНД "+str(rounds[0]+rounds[1]+1)
  for i in range(2):
   var f: Dictionary = fighters[i]
   f.hp=1000
@@ -274,7 +323,7 @@ func toggle_weapon() -> void:
   message.text = "Оружейный режим (тест урона)" if weapon else "Рукопашный режим"
 
 func strike(i: int, button: int) -> void:
- if ended or fighters.size()!=2 or settings.visible:
+ if ended or intro_time>0 or fighters.size()!=2 or settings.visible:
   return
  var f: Dictionary = fighters[i]
  if f.busy>0.0 or f.stun>0.0:
@@ -304,7 +353,7 @@ func strike(i: int, button: int) -> void:
    f.reach+=0.4
  match button:
   1: clip(i,["Punch"])
-  2: clip(i,["Low punch","Punch"])
+  2: clip(i,["Punch combo (jab, cross, hook)","Low punch"])
   3: clip(i,["Front kick"])
   4: clip(i,["Roundhouse kick"])
 
@@ -327,7 +376,14 @@ func damage_target(i: int) -> void:
 
 func finish(winner: int) -> void:
  ended=true
- message.text="ПОБЕДА!" if winner==0 else "ПОРАЖЕНИЕ"
+ rounds[winner]+=1
+ if rounds[winner]>=2:
+  message.text="ПОБЕДА!" if winner==0 else "ПОРАЖЕНИЕ"
+  restart_button.show()
+ else:
+  message.text="НОКАУТ  •  %d : %d" % [rounds[0],rounds[1]]
+  between_rounds=2.5
+ touch.release_all()
  fighters[1-winner].last=""
  clip(1-winner,["Death (fall backward)","Knockdown"])
  clip(winner,["Fighting stance","Idle"],true)
@@ -342,7 +398,18 @@ func _unhandled_key_input(event: InputEvent) -> void:
    KEY_U: toggle_weapon()
 
 func _physics_process(dt: float) -> void:
- if fighters.size()!=2 or ended or settings.visible:
+ if fighters.size()!=2 or settings.visible:
+  return
+ if ended:
+  if between_rounds>0:
+   between_rounds-=dt
+   if between_rounds<=0:
+    reset_round()
+  return
+ if intro_time>0:
+  intro_time-=dt
+  if intro_time<=0:
+   message.text="БОЙ!"
   return
  time_left=maxf(0,time_left-dt)
  clock_label.text=str(ceili(time_left))
